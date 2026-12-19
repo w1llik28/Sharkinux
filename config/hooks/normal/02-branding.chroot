@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+log(){ echo "[sharkinux] $*"; }
+ROOT=/usr/share/sharkinux
+install -d /etc/sharkinux /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat >/etc/os-release <<'EOF'
+PRETTY_NAME="Sharkinux"
+NAME="Sharkinux"
+ID=sharkinux
+ID_LIKE=debian
+VERSION_ID="1.0"
+HOME_URL="https://sharkinux.example/"
+EOF
+printf 'Sharkinux\\n\\l\n' >/etc/issue
+printf 'Welcome to Sharkinux.\n' >/etc/motd
+# XFCE profile: bottom panel, Windows-like window controls on left.
+cat >/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0"><property name="general" type="empty"><property name="title_alignment" type="string" value="left"/><property name="button_layout" type="string" value="O|HMC"/><property name="theme" type="string" value="Sharkinux"/><property name="placement_ratio" type="int" value="50"/></property></channel>
+EOF
+install -d /usr/share/themes/Sharkinux/gtk-3.0 /usr/share/themes/Sharkinux/gtk-4.0
+cat >/usr/share/themes/Sharkinux/gtk-3.0/gtk.css <<'EOF'
+@define-color accent_color #168bd2;
+@define-color window_bg_color #f5f8fc;
+@define-color window_fg_color #172536;
+button { border-radius: 8px; padding: 6px 12px; transition: all 180ms ease; }
+entry, spinbutton, combobox { border-radius: 7px; }
+EOF
+cat >/usr/share/themes/Sharkinux/gtk-4.0/gtk.css <<'EOF'
+@define-color accent_color #168bd2;
+@define-color window_bg_color #f5f8fc;
+@define-color window_fg_color #172536;
+button { border-radius: 8px; transition: all 180ms ease; }
+EOF
+# Secure defaults; live image must remain usable without creating passwordless sudo.
+cat >/etc/sudoers.d/010_sharkinux <<'EOF'
+%sudo ALL=(ALL:ALL) ALL
+EOF
+chmod 0440 /etc/sudoers.d/010_sharkinux
+# Sensible resource-friendly AV defaults; updater remains enabled for signature freshness.
+sed -ri 's/^#?OnAccessMaxFileSize.*/OnAccessMaxFileSize 50M/' /etc/clamav/clamd.conf || true
+log 'Branding and desktop defaults installed.'

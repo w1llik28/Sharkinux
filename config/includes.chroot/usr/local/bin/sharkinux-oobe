@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+marker="$HOME/.config/sharkinux/oobe-done"
+[[ -e "$marker" ]] && exit 0
+finish(){ mkdir -p "$(dirname "$marker")"; : >"$marker"; }
+trap finish EXIT
+zenity --question --title='Welcome to Sharkinux' --text='Welcome! Set up language, keyboard, appearance and run quick hardware checks?' || exit 0
+lang=$(zenity --list --title='Language' --column=Language English Čeština) || exit 0
+case "$lang" in Čeština) locale=cs_CZ.UTF-8;; *) locale=en_US.UTF-8;; esac
+setxkbmap -query >/dev/null 2>&1 || true
+kb=$(zenity --list --title='Keyboard layout' --column=Layout us cz) || kb=us
+setxkbmap "$kb" 2>/dev/null || true
+mode=$(zenity --list --title='Appearance' --column=Mode Light Dark) || mode=Light
+profile=/usr/share/sharkinux/profiles/"${mode,,}.conf"
+[[ -f "$profile" ]] && { mkdir -p "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"; cp "$profile" "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"; }
+zenity --question --title='Sound check' --text='Play a short sound test?' && (command -v speaker-test >/dev/null && timeout 2 speaker-test -t sine -f 440 >/dev/null 2>&1 || true)
+if command -v vulkaninfo >/dev/null && vulkaninfo --summary >/dev/null 2>&1; then v='Vulkan is ready.'; else v='Vulkan was not detected. Many games may not work.'; fi
+zenity --info --title='Compatibility check' --text="$v" || true

@@ -1,0 +1,4 @@
+@define-color window_bg_color #142233;
+@define-color window_fg_color #e7f0fa;
+@define-color accent_color #55b8f2;
+button { border-radius: 8px; }

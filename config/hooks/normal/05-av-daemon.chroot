@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+cat >/etc/systemd/system/sharkinux-clamonacc.service <<'EOF'
+[Unit]
+Description=Sharkinux on-access malware protection
+After=clamav-daemon.service
+Requires=clamav-daemon.service
+ConditionPathExists=/usr/sbin/clamonacc
+[Service]
+Type=simple
+ExecStart=/usr/sbin/clamonacc --foreground --fdpass
+Restart=on-failure
+RestartSec=10
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+[Install]
+WantedBy=multi-user.target
+EOF
+mkdir -p /etc/systemd/system/clamav-daemon.service.d
+cat >/etc/systemd/system/clamav-daemon.service.d/sharkinux.conf <<'EOF'
+[Service]
+Nice=10
+IOSchedulingClass=idle
+EOF
+systemctl enable clamav-daemon.service clamav-freshclam.service sharkinux-clamonacc.service || true
+install -d /etc/skel/.config/autostart
+for f in /usr/share/applications/*wine*.desktop /usr/share/applications/*clam*.desktop; do [ -f "$f" ] || continue; sed -i '/^\[Desktop Entry\]/a NoDisplay=true\nHidden=true' "$f"; done

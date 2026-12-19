@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+cat >/usr/local/bin/sharkinux-win-launch <<'EOF'
+#!/bin/bash
+set -euo pipefail
+file=${1:?Usage: sharkinux-win-launch FILE.exe|FILE.msi}
+[[ -f "$file" ]] || { zenity --error --text="Soubor nebyl nalezen: $file"; exit 2; }
+case "${file,,}" in *.exe) kind=app;; *.msi) kind=app;; *) zenity --error --text='Podporujeme soubory .exe a .msi.'; exit 2;; esac
+if [[ "${file,,}" == *.msi ]]; then runner=msiexec; args=(/i "$file"); else runner=wine; args=("$file"); fi
+prefix="$HOME/.local/share/sharkinux/wine/$kind"
+mkdir -p "$prefix"
+export WINEPREFIX="$prefix"
+logdir="$HOME/.local/state/sharkinux"; mkdir -p "$logdir"; logfile="$logdir/wine-$(date +%Y%m%d).log"
+if command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary >/dev/null 2>&1; then export WINEDLLOVERRIDES='dxgi=n;d3d11=n'; fi
+if [[ ! -e "$prefix/.initialized" ]]; then wineboot -u >>"$logfile" 2>&1 || { zenity --error --text="Inicializace Wine selhala. Log: $logfile"; exit 1; }; touch "$prefix/.initialized"; fi
+"$runner" "${args[@]}" >>"$logfile" 2>&1 || { zenity --error --text="Windows aplikace se nepodařila spustit. Log: $logfile"; exit 1; }
+EOF
+chmod 0755 /usr/local/bin/sharkinux-win-launch
+cat >/usr/share/applications/sharkinux-wine.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Windows application
+Exec=sharkinux-win-launch %f
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msi;
+EOF
+cat >/usr/share/mime/packages/sharkinux-windows.xml <<'EOF'
+<?xml version="1.0"?><mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info"><mime-type type="application/x-ms-dos-executable"><comment>Windows executable</comment><glob pattern="*.exe"/></mime-type><mime-type type="application/x-msi"><comment>Windows installer</comment><glob pattern="*.msi"/></mime-type></mime-info>
+EOF
+update-mime-database /usr/share/mime

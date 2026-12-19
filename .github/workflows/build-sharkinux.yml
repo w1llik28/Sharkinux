@@ -1,0 +1,37 @@
+name: Build Sharkinux ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - 'build/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends live-build xorriso squashfs-tools debootstrap ca-certificates git file
+      - uses: actions/checkout@v4
+      - name: Prepare executable modes and line endings
+        run: |
+          find scripts config/hooks/normal config/includes.chroot/usr/local/bin -type f -exec sed -i 's/\r$//' {} +
+          find scripts config/hooks/normal config/includes.chroot/usr/local/bin -type f -exec chmod +x {} +
+      - name: Check shell syntax
+        run: |
+          set -eu
+          find scripts config/hooks/normal config/includes.chroot/usr/local/bin -type f \( -name '*.sh' -o -name '*.chroot' -o -name 'sharkinux-*' \) -print0 | while IFS= read -r -d '' f; do bash -n "$f"; echo "OK: $f"; done
+      - name: Build and verify ISO
+        run: scripts/build-iso.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharkinux-amd64-iso
+          path: build/sharkinux-amd64.iso
+          if-no-files-found: error
+          compression-level: 0

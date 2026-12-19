@@ -1,0 +1,12 @@
+#!/bin/bash
+set -u
+ok(){ printf '[OK]   %s\n' "$*"; }; warn(){ printf '[WARN] %s\n' "$*"; }; fail(){ printf '[FAIL] %s\n' "$*"; }
+if systemctl is-active --quiet clamav-daemon; then ok 'clamav-daemon active'; else warn 'clamav-daemon inactive'; fi
+if systemctl is-active --quiet sharkinux-clamonacc; then ok 'clamonacc active'; else warn 'clamonacc inactive'; fi
+dpkg-query -W -f='${Status}' sharkinux-system-compat 2>/dev/null | grep -q 'install ok installed' && ok 'compat metapackage installed' || warn 'compat metapackage missing'
+apt-mark showhold 2>/dev/null | grep -E '^(wine|clamav-daemon|sharkinux-system-compat)$' || warn 'compat packages not held'
+if command -v vulkaninfo >/dev/null && vulkaninfo --summary >/dev/null 2>&1; then ok 'Vulkan available'; elif dpkg-query -W mesa-vulkan-drivers >/dev/null 2>&1; then warn 'Mesa Vulkan package present; runtime unavailable'; else fail 'Vulkan/Mesa unavailable'; fi
+[[ -x /usr/local/bin/sharkinux-win-launch ]] && ok 'Wine launcher executable' || fail 'Wine launcher missing'
+grep -q 'application/x-msi' /usr/share/applications/sharkinux-wine.desktop 2>/dev/null && ok 'EXE/MSI association configured' || warn 'EXE/MSI association missing'
+for p in /usr/share/themes/Sharkinux /etc/sharkinux; do [[ -d "$p" ]] && ok "locked system directory exists: $p" || warn "missing: $p"; done
+for p in /tmp /var/tmp /dev/shm; do findmnt -no OPTIONS --target "$p" 2>/dev/null | grep -qw noexec && ok "$p mounted noexec" || warn "$p not mounted noexec"; done
