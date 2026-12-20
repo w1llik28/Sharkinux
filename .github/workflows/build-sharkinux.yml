@@ -33,6 +33,7 @@ jobs:
         run: |
           set -eu
           test -s build/build.log
+          grep -q 'SHARKINUX_DESKTOP_STACK=xfce-x11' build/build.log
           grep -q 'SHARKINUX_AUTO_CONFIG_RAN' build/build.log
           git ls-files 'config/hooks/normal/*.hook.chroot' | while IFS= read -r hook; do
             name=$(basename "$hook")

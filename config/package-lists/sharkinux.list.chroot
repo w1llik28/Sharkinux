@@ -41,8 +41,14 @@ gamemode
 zenity
 pavucontrol
 xfce4-pulseaudio-plugin
-ibus
 pciutils
 curl
 x11-xserver-utils
 policykit-1
+lightdm
+lightdm-gtk-greeter
+xfce4-session
+xfce4-panel
+xfwm4
+xfdesktop4
+greybird-gtk-theme

@@ -9,10 +9,15 @@ mkdir -p build
 exec > >(tee -a build/build.log) 2>&1
 log(){ printf '[build] %s\n' "$*"; }
 log 'Building in WSL2/Linux. The official Debian netinst ISO is never used or modified.'
+log 'SHARKINUX_DESKTOP_STACK=xfce-x11'
+grep -E '^(live-task-xfce|xfce4-session|xfce4-panel|xfwm4|xfdesktop4|lightdm|plasma|kde|sddm|ibus)$' config/package-lists/sharkinux.list.chroot | tee -a build/build.log
 ./scripts/prepare-assets.sh
 lb clean
 bash ./auto/config
 lb build
+if [[ -f chroot/live/filesystem.manifest ]]; then
+  grep -Ei '^(xfce4-session|xfce4-panel|xfwm4|xfdesktop4|lightdm|plasma-desktop|plasma-workspace|sddm|ibus)(:|[[:space:]])' chroot/live/filesystem.manifest | tee -a build/build.log || true
+fi
 grep -q SHARKINUX_AUTO_CONFIG_RAN build/build.log || { log 'ERROR: auto/config did not run'; exit 1; }
 while IFS= read -r hook; do
   grep -Fq "SHARKINUX_HOOK_RAN: $(basename "$hook")" build/build.log || { log "ERROR: hook did not run: $hook"; exit 1; }
