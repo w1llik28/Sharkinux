@@ -34,7 +34,7 @@ jobs:
           set -eu
           test -s build/build.log
           grep -q 'SHARKINUX_AUTO_CONFIG_RAN' build/build.log
-          for hook in config/hooks/normal/*.hook.chroot; do
+          git ls-files 'config/hooks/normal/*.hook.chroot' | while IFS= read -r hook; do
             name=$(basename "$hook")
             grep -Fq "SHARKINUX_HOOK_RAN: $name" build/build.log
             echo "Verified hook: $name"
