@@ -21,7 +21,6 @@ xfce4-screenshooter
 policykit-1-gnome
 sudo
 wine
-wine32
 wine64
 equivs
 clamav
