@@ -11,11 +11,11 @@ Standards-Version: 4.6.2
 Package: sharkinux-system-compat
 Version: 1.0
 Maintainer: Sharkinux Team <build@sharkinux.invalid>
-Depends: wine, wine32, wine64, clamav-daemon, clamav-freshclam, libnotify-bin, zenity
+Depends: wine, wine64, clamav-daemon, clamav-freshclam, libnotify-bin, zenity
 Description: Core Sharkinux Windows compatibility and protection integration
 EOF
  (cd "$work" && equivs-build control)
  dpkg -i "$work"/sharkinux-system-compat_*.deb
- apt-mark hold sharkinux-system-compat wine wine32 wine64 clamav-daemon
+ apt-mark hold sharkinux-system-compat wine wine64 clamav-daemon
 fi
 log 'Compatibility meta package configured.'
