@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sharkinux Welcome
+Exec=sharkinux-oobe
+Icon=sharkinux
+OnlyShowIn=XFCE;

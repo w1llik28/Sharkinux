@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+log(){ printf '[sharkinux-hook] %s\n' "$*"; }
+log "SHARKINUX_HOOK_RAN: $(basename "$0")"
+install -d /etc/sharkinux /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+printf '0.2.0\n' >/etc/sharkinux/version
+printf 'PRETTY_NAME="Sharkinux 0.2.0"\nNAME="Sharkinux"\nID=sharkinux\nID_LIKE=debian\nVERSION_ID="0.2.0"\nHOME_URL="https://github.com/w1llik28/Sharkinux"\n' >/etc/os-release
+printf 'Sharkinux \\n \\l\n' >/etc/issue
+printf 'Welcome to Sharkinux 0.2.0.\n' >/etc/motd
+install -m 0644 /usr/share/sharkinux/wallpapers/wallpaper-dark.jpg /usr/share/backgrounds/sharkinux-wallpaper.jpg
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then plymouth-set-default-theme sharkinux || true; fi
+install -d /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+for profile in /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml; do
+cat >"$profile/xfce4-desktop.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0"><property name="backdrop" type="empty"><property name="screen0" type="empty"><property name="monitor0" type="empty"><property name="workspace0" type="empty"><property name="last-image" type="string" value="/usr/share/sharkinux/wallpapers/wallpaper-dark.jpg"/><property name="image-style" type="int" value="5"/></property></property></property></property></channel>
+XML
+cat >"$profile/xfwm4.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0"><property name="general" type="empty"><property name="theme" type="string" value="Sharkinux-Dark"/><property name="button_layout" type="string" value="O|HMC"/><property name="use_compositing" type="bool" value="true"/><property name="vblank_mode" type="string" value="glx"/><property name="show_frame_shadow" type="bool" value="false"/><property name="show_popup_shadow" type="bool" value="false"/><property name="title_alignment" type="string" value="left"/></property></channel>
+XML
+cat >"$profile/xfce4-panel.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0"><property name="panels" type="array"><value type="int" value="1"/></property><property name="panel-1" type="empty"><property name="position" type="string" value="p=8;x=960;y=1040"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="38"/><property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/></property></property><property name="plugins" type="empty"><property name="plugin-1" type="string" value="whiskermenu"/><property name="plugin-2" type="string" value="tasklist"/><property name="plugin-3" type="string" value="systray"/><property name="plugin-4" type="string" value="clock"/></property></channel>
+XML
+done
+cat >/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'XML'
+<?xml version="1.0" encoding="UTF-8"?><channel name="xsettings" version="1.0"><property name="Net" type="empty"><property name="ThemeName" type="string" value="Adwaita-dark"/><property name="IconThemeName" type="string" value="hicolor"/></property></channel>
+XML
+cat >/etc/profile.d/sharkinux-qt-scale.sh <<'EOF'
+export QT_AUTO_SCREEN_SCALE_FACTOR=1
+EOF
+cat >/etc/sysctl.d/90-sharkinux-zram.conf <<'EOF'
+vm.swappiness=10
+EOF
+# Remove Debian installer desktop launchers and suppress IBus notification.
+find /usr/share/applications -maxdepth 1 -type f \( -iname '*debian*installer*.desktop' -o -iname '*live*installer*.desktop' \) -delete
+for f in /usr/share/applications/ibus-setup.desktop /usr/share/applications/ibus.desktop; do [ ! -f "$f" ] || sed -i '/^\[Desktop Entry\]/a NoDisplay=true\nHidden=true' "$f"; done
+# Whisker menu's default icon resolves to the installed Sharkinux application icon.
+mkdir -p /usr/share/icons/hicolor/scalable/apps
+cp /usr/share/sharkinux/logo-shark.png /usr/share/icons/hicolor/512x512/apps/sharkinux.png
+log 'Branding and XFCE defaults installed.'

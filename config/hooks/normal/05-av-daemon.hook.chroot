@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+echo '[sharkinux-hook] SHARKINUX_HOOK_RAN: 05-av-daemon.hook.chroot'
 cat >/etc/systemd/system/sharkinux-clamonacc.service <<'EOF'
 [Unit]
 Description=Sharkinux on-access malware protection

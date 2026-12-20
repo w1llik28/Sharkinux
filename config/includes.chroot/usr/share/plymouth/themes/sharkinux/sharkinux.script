@@ -1,0 +1,3 @@
+screen_width = Window.GetWidth(); screen_height = Window.GetHeight();
+bg = Image("/usr/share/plymouth/themes/sharkinux/logo.png");
+logo = Sprite(bg); logo.SetPosition((screen_width - bg.GetWidth()) / 2, (screen_height - bg.GetHeight()) / 2, 0);

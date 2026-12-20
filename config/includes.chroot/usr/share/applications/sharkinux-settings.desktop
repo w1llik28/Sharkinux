@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sharkinux Settings
+Exec=sharkinux-settings
+Icon=sharkinux
+Categories=Settings;DesktopSettings;

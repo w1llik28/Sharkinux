@@ -1,63 +1,39 @@
 #!/bin/bash
 set -euo pipefail
-
 CONFIG=/etc/sharkinux/allowed-settings.conf
-get_setting() {
-  local key="$1"
-  [[ -r "$CONFIG" ]] || return 0
-  awk -F= -v key="$key" '$1 == key {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$CONFIG"
-}
-allowed() { [[ "$(get_setting "$1")" != false ]]; }
-need() { command -v "$1" >/dev/null 2>&1 || { zenity --error --text="$1 is not installed."; return 1; }; }
-
+get(){ awk -F= -v k="$1" '$1==k {gsub(/[[:space:]]/,"",$2);print $2;exit}' "$CONFIG" 2>/dev/null || true; }
+allowed(){ [[ "$(get "$1")" != false ]]; }
 while true; do
-  action=$(zenity --list --title='Sharkinux Settings' --column='Setting' Wallpaper Appearance Display Sound Network --height=320) || exit 0
-  case "$action" in
-    Wallpaper)
-      allowed AllowWallpaper || { zenity --error --text='Wallpaper changes are disabled by system policy.'; continue; }
-      dir=$(get_setting WallpaperDirectory); dir=${dir:-/usr/share/sharkinux/wallpapers}
-      [[ -d "$dir" ]] || { zenity --error --text='Official wallpaper directory is missing.'; continue; }
-      mapfile -t wallpapers < <(find "$dir" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.svg' \) -printf '%f\n' | sort)
-      ((${#wallpapers[@]})) || { zenity --error --text='No official wallpapers are installed.'; continue; }
-      selected=$(zenity --list --title='Official wallpapers' --column='Wallpaper' "${wallpapers[@]}") || continue
-      if [[ "$selected" == */* || ! -f "$dir/$selected" ]]; then zenity --error --text='Invalid wallpaper selection.'; continue; fi
-      need xfconf-query || continue
-      xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -n -t string -s "$dir/$selected" 2>/dev/null || xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s "$dir/$selected" || zenity --error --text='Could not apply wallpaper.'
-      ;;
-    Appearance)
-      allowed AllowAppearance || { zenity --error --text='Appearance changes are disabled by system policy.'; continue; }
-      mode=$(zenity --list --title='Appearance' --column='Mode' Light Dark) || continue
-      profile="/usr/share/sharkinux/themes/${mode,,}"
-      [[ -d "$profile" ]] || { zenity --error --text="Missing prepared profile: $mode"; continue; }
-      for f in gtk-3.0/gtk.css gtk-4.0/gtk.css xsettings.xml xfwm4.xml; do [[ -r "$profile/$f" ]] || { zenity --error --text="Incomplete appearance profile ($f)."; continue 2; }; done
-      dest="$HOME/.themes/Sharkinux-${mode}"
-      install -d "$dest/gtk-3.0" "$dest/gtk-4.0" "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
-      install -m 0644 "$profile/gtk-3.0/gtk.css" "$dest/gtk-3.0/gtk.css"
-      install -m 0644 "$profile/gtk-4.0/gtk.css" "$dest/gtk-4.0/gtk.css"
-      install -m 0644 "$profile/xsettings.xml" "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
-      install -m 0644 "$profile/xfwm4.xml" "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
-      xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Sharkinux-${mode}" 2>/dev/null || xfconf-query -c xsettings -p /Net/ThemeName -s "Sharkinux-${mode}" || true
-      ;;
-    Display)
-      allowed AllowDisplay || { zenity --error --text='Display changes are disabled by system policy.'; continue; }
-      need xrandr || continue
-      monitor=$(xrandr --query | awk '$2 == "connected" {print $1; exit}')
-      [[ -n "$monitor" ]] || { zenity --error --text='No connected display found.'; continue; }
-      current=$(xrandr --query | awk -v m="$monitor" '$1==m {p=1; next} p && /connected/ {exit} p && /\*/ {print $1; exit}')
-      resolution=$(xrandr --query | awk -v m="$monitor" '$1==m {p=1; next} p && /connected/ {exit} p && $1 ~ /^[0-9]+x[0-9]+$/ {print $1}' | sort -u | zenity --list --title='Resolution' --column='Mode') || continue
-      [[ -n "$resolution" && -n "$current" ]] || continue
-      xrandr --output "$monitor" --mode "$resolution" || { zenity --error --text='Could not change resolution.'; continue; }
-      (sleep 15; xrandr --output "$monitor" --mode "$current") >/dev/null 2>&1 & timer=$!
-      if zenity --question --timeout=15 --title='Keep display setting?' --text="Keep $resolution? Confirm within 15 seconds."; then kill "$timer" 2>/dev/null || true; else wait "$timer" || true; fi
-      ;;
-    Sound)
-      allowed AllowSound || { zenity --error --text='Sound settings are disabled by system policy.'; continue; }
-      if command -v pavucontrol >/dev/null 2>&1; then pavucontrol; else zenity --info --text='Use the sound control in the system panel.'; fi
-      ;;
-    Network)
-      allowed AllowNetwork || { zenity --error --text='Network settings are disabled by system policy.'; continue; }
-      if command -v nm-connection-editor >/dev/null 2>&1; then nm-connection-editor; else zenity --info --text='Use the network control in the system panel.'; fi
-      ;;
-    *) exit 0 ;;
-  esac
+ action=$(zenity --list --title='Sharkinux Settings' --column='Setting' Wallpaper Appearance Display Scaling Sound Network Drivers Updates --height=360) || exit 0
+ case "$action" in
+ Wallpaper)
+  allowed AllowWallpaper || { zenity --error --text='Wallpaper changes are disabled.'; continue; }
+  dir=$(get WallpaperDirectory); dir=${dir:-/usr/share/sharkinux/wallpapers}
+  mapfile -t files < <(find "$dir" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.svg' \) -printf '%f\n' | sort)
+  chosen=$(zenity --list --title='Official wallpapers' --column=Wallpaper "${files[@]}") || continue
+  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -n -t string -s "$dir/$chosen" 2>/dev/null || xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s "$dir/$chosen" || true ;;
+ Appearance)
+  allowed AllowAppearance || { zenity --error --text='Appearance changes are disabled.'; continue; }
+  mode=$(zenity --list --title=Appearance --column=Mode Light Dark) || continue
+  xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Adwaita-${mode,,}" 2>/dev/null || xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita-${mode,,}" || true ;;
+ Display|Scaling)
+  allowed AllowDisplay || { zenity --error --text='Display changes are disabled.'; continue; }
+  monitor=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
+  current=$(xrandr --query | awk -v m="$monitor" '$1==m{p=1;next}p&&/connected/{exit}p&&/\*/{print $1;exit}')
+  olddpi=$(xrdb -query 2>/dev/null | awk '/^Xft.dpi:/{print $2;exit}')
+  if [[ "$action" == Display ]]; then
+    resolution=$(xrandr --query | awk -v m="$monitor" '$1==m{p=1;next}p&&/connected/{exit}p&&$1~/^[0-9]+x[0-9]+$/{print $1}' | sort -u | zenity --list --title=Resolution --column=Available) || continue
+    xrandr --output "$monitor" --mode "$resolution"
+  else
+    dpi=$(zenity --list --title='Scaling / DPI' --column=Scale '100 % (96 DPI)' '125 % (120 DPI)' '150 % (144 DPI)' '200 % (192 DPI)') || continue
+    value=${dpi#*(}; value=${value% DPI)}; xrdb -merge <<<"Xft.dpi: $value"
+  fi
+  (sleep 15; xrandr --output "$monitor" --mode "$current"; [[ -z "$olddpi" ]] || xrdb -merge <<<"Xft.dpi: $olddpi") >/dev/null 2>&1 & timer=$!
+  if zenity --question --timeout=15 --text='Keep this display setting?'; then kill "$timer" 2>/dev/null || true; else wait "$timer" || true; fi ;;
+ Sound) command -v pavucontrol >/dev/null && pavucontrol || true ;;
+ Network) command -v nm-connection-editor >/dev/null && nm-connection-editor || true ;;
+ Drivers) sharkinux-drivers ;;
+ Updates) sharkinux-update --gui ;;
+ *) exit 0 ;;
+ esac
 done

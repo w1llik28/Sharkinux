@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+log(){ printf '[drivers] %s\n' "$*"; }
+gpu=$(lspci -nn 2>/dev/null | grep -Ei 'VGA|3D|Display' || true)
+printf '%s\n' "$gpu"
+if grep -qi nvidia <<<"$gpu"; then
+  if zenity --question --title='NVIDIA driver' --text='NVIDIA GPU found. Install the proprietary nvidia-driver package now? This requires administrator authentication.'; then
+    pkexec apt-get update && pkexec apt-get install -y nvidia-driver || { zenity --error --text='Driver installation failed. Check network and administrator permissions.'; exit 1; }
+  fi
+else zenity --info --title='Graphics drivers' --text='No NVIDIA GPU detected. Mesa/Vulkan drivers are included.' || true
+fi

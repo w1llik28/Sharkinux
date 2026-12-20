@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+API=https://api.github.com/repos/w1llik28/Sharkinux/releases/latest
+BASE=https://github.com/w1llik28/Sharkinux/releases/latest/download
+VERSION_FILE=/etc/sharkinux/version
+BACKUPS=/var/lib/sharkinux/backups
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+current=$(cat "$VERSION_FILE" 2>/dev/null || echo 0.0.0)
+remote=$(curl -fsSL "$API" | sed -n 's/.*"tag_name":[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1)
+[[ -n "$remote" ]] || { echo 'Unable to read latest GitHub release.' >&2; exit 1; }
+case "${1:-check}" in
+  --gui) set -- check; GUI=1;;
+  check)
+    GUI=${GUI:-0}
+    if [[ "$current" == "$remote" ]]; then msg="Sharkinux $current is up to date."; else msg="Update available: $current → $remote"; fi
+    [[ "$GUI" != 1 ]] || { zenity --info --title='Sharkinux Update' --text="$msg"; [[ "$current" != "$remote" ]] && zenity --question --title='Install update?' --text='Download and install this signed-hash-verified release?' && exec pkexec /usr/local/bin/sharkinux-update apply || exit 0; }
+    echo "$msg" ;;
+  apply)
+    command -v pkexec >/dev/null || { echo 'Run through pkexec from Sharkinux Settings.' >&2; exit 1; }
+    [[ $EUID -eq 0 ]] || exec pkexec /usr/local/bin/sharkinux-update apply
+    mkdir -p "$BACKUPS"
+    curl -fsSL "$BASE/sharkinux-update.tar.gz" -o "$WORK/sharkinux-update.tar.gz"
+    curl -fsSL "$BASE/SHA256SUMS" -o "$WORK/SHA256SUMS"
+    (cd "$WORK" && sha256sum -c SHA256SUMS)
+    stamp=$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$BACKUPS/$stamp"
+    cp -a /usr/local/bin/sharkinux-* "$BACKUPS/$stamp/" 2>/dev/null || true
+    cp -a "$VERSION_FILE" "$BACKUPS/$stamp/version" 2>/dev/null || true
+    tar -xzf "$WORK/sharkinux-update.tar.gz" -C /usr/local/bin
+    chmod 0755 /usr/local/bin/sharkinux-update
+    echo "$remote" >"$VERSION_FILE"
+    echo "Updated to Sharkinux $remote" ;;
+  rollback)
+    [[ $EUID -eq 0 ]] || exec pkexec /usr/local/bin/sharkinux-update rollback
+    latest=$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | sort | tail -n1)
+    [[ -n "$latest" ]] || { echo 'No backup available.' >&2; exit 1; }
+    cp -a "$latest"/sharkinux-* /usr/local/bin/
+    [[ ! -f "$latest/version" ]] || cp "$latest/version" "$VERSION_FILE"
+    echo "Restored backup $latest" ;;
+  *) echo 'Usage: sharkinux-update {check|apply|rollback|--gui}' >&2; exit 2;;
+esac

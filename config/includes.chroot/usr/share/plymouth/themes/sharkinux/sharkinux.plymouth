@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=Sharkinux
+Description=Sharkinux dark boot splash
+ModuleName=script
+[script]
+ImageDir=/usr/share/plymouth/themes/sharkinux
+ScriptFile=/usr/share/plymouth/themes/sharkinux/sharkinux.script

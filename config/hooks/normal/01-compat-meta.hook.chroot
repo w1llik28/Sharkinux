@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+echo '[sharkinux-hook] SHARKINUX_HOOK_RAN: 01-compat-meta.hook.chroot'
 log(){ echo "[sharkinux] $*"; }
 # Hold system components against accidental GUI removal; APT metadata untouched.
 if command -v equivs-build >/dev/null 2>&1; then

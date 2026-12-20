@@ -13,6 +13,10 @@ log 'Building in WSL2/Linux. The official Debian netinst ISO is never used or mo
 lb clean
 bash ./auto/config
 lb build
+grep -q SHARKINUX_AUTO_CONFIG_RAN build/build.log || { log 'ERROR: auto/config did not run'; exit 1; }
+for hook in config/hooks/normal/*.hook.chroot; do
+  grep -Fq "SHARKINUX_HOOK_RAN: $(basename "$hook")" build/build.log || { log "ERROR: hook did not run: $hook"; exit 1; }
+done
 # Isolate discovered live-build artifacts from unrelated ISO files, notably netinst.
 artifact=''
 for candidate in sharkinux*.iso live-image-amd64.hybrid.iso; do

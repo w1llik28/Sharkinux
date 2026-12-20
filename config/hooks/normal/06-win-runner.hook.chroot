@@ -1,8 +1,10 @@
 #!/bin/bash
 set -euo pipefail
+echo '[sharkinux-hook] SHARKINUX_HOOK_RAN: 06-win-runner.hook.chroot'
 cat >/usr/local/bin/sharkinux-win-launch <<'EOF'
 #!/bin/bash
 set -euo pipefail
+echo '[sharkinux-hook] SHARKINUX_HOOK_RAN: 06-win-runner.hook.chroot'
 file=${1:?Usage: sharkinux-win-launch FILE.exe|FILE.msi}
 [[ -f "$file" ]] || { zenity --error --text="Soubor nebyl nalezen: $file"; exit 2; }
 case "${file,,}" in *.exe) kind=app;; *.msi) kind=app;; *) zenity --error --text='Podporujeme soubory .exe a .msi.'; exit 2;; esac
@@ -13,7 +15,7 @@ export WINEPREFIX="$prefix"
 logdir="$HOME/.local/state/sharkinux"; mkdir -p "$logdir"; logfile="$logdir/wine-$(date +%Y%m%d).log"
 if command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary >/dev/null 2>&1; then export WINEDLLOVERRIDES='dxgi=n;d3d11=n'; fi
 if [[ ! -e "$prefix/.initialized" ]]; then wineboot -u >>"$logfile" 2>&1 || { zenity --error --text="Inicializace Wine selhala. Log: $logfile"; exit 1; }; touch "$prefix/.initialized"; fi
-"$runner" "${args[@]}" >>"$logfile" 2>&1 || { zenity --error --text="Windows aplikace se nepodařila spustit. Log: $logfile"; exit 1; }
+if command -v gamemoderun >/dev/null 2>&1; then gamemoderun "$runner" "${args[@]}" >>"$logfile" 2>&1 || { zenity --error --text="Windows aplikace se nepodařila spustit. Log: $logfile"; exit 1; }; else "$runner" "${args[@]}" >>"$logfile" 2>&1 || { zenity --error --text="Windows aplikace se nepodařila spustit. Log: $logfile"; exit 1; }; fi
 EOF
 chmod 0755 /usr/local/bin/sharkinux-win-launch
 cat >/usr/share/applications/sharkinux-wine.desktop <<'EOF'
