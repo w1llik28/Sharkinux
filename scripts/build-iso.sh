@@ -11,6 +11,7 @@ log(){ printf '[build] %s\n' "$*"; }
 log 'Building in WSL2/Linux. The official Debian netinst ISO is never used or modified.'
 ./scripts/prepare-assets.sh
 lb clean
+bash ./auto/config
 lb build
 # Isolate discovered live-build artifacts from unrelated ISO files, notably netinst.
 artifact=''
@@ -20,7 +21,6 @@ for candidate in sharkinux*.iso live-image-amd64.hybrid.iso; do
   artifact="$candidate"; break
 done
 [[ -n "$artifact" ]] || { log 'ERROR: live-build produced no expected ISO artifact.'; exit 1; }
-mkdir -p build
 install -m 0644 -- "$artifact" build/sharkinux-amd64.iso
 size=$(stat -c '%s' build/sharkinux-amd64.iso)
 (( size > 100000000 && size < 12000000000 )) || { log "ERROR: implausible ISO size $size"; exit 1; }
